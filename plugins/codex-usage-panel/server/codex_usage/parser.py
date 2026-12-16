@@ -51,6 +51,38 @@ def _new_turn(thread_id: str | None) -> dict[str, Any]:
     return {"thread_id": thread_id, "start_ms": None, "start": None, "items": [], "requests": []}
 
 
+def timing_item(payload: dict[str, Any], order: int) -> dict[str, Any]:
+    item = payload["item"]
+    start_ms = _milliseconds(item.get("started_at_ms"))
+    completed_ms = _milliseconds(item.get("completed_at_ms"))
+    return {
+        "order": order,
+        "type": _label(item.get("type")),
+        "start_ms": start_ms if start_ms is not None else _milliseconds(payload.get("started_at_ms")),
+        "completed_ms": completed_ms if completed_ms is not None else _milliseconds(payload.get("completed_at_ms")),
+    }
+
+
+def request_timing(items: list[dict], boundary: int | None, end_ms: int, output_tokens: int) -> tuple:
+    candidates = [
+        item for item in items
+        if item["type"] in GENERATION_TYPES
+        and item["start_ms"] is not None
+        and item["start_ms"] <= end_ms
+    ]
+    if not candidates or boundary is None:
+        return None, None, None
+    first = min(candidates, key=lambda item: (item["start_ms"], item["order"]))
+    for item in items:
+        if item["order"] < first["order"] and item["type"] not in GENERATION_TYPES and item["completed_ms"] is not None:
+            boundary = max(boundary, item["completed_ms"])
+    if first["start_ms"] < boundary:
+        return None, None, None
+    generation_ms = end_ms - first["start_ms"]
+    speed = output_tokens * 1000 / generation_ms if generation_ms >= MIN_GENERATION_MS and output_tokens > 0 else None
+    return first["start_ms"] - boundary, generation_ms, speed
+
+
 def analyze_file(path: Path) -> dict[str, Any]:
     path = Path(path)
     stat = path.stat()
@@ -205,18 +237,7 @@ def analyze_file(path: Path) -> dict[str, Any]:
                 if not turn_id or not isinstance(item, dict):
                     continue
                 turn = turns.setdefault(turn_id, _new_turn(owner))
-                start_ms = _milliseconds(item.get("started_at_ms"))
-                completed_ms = _milliseconds(item.get("completed_at_ms"))
-                if start_ms is None:
-                    start_ms = _milliseconds(payload.get("started_at_ms"))
-                if completed_ms is None:
-                    completed_ms = _milliseconds(payload.get("completed_at_ms"))
-                turn["items"].append({
-                    "order": order,
-                    "type": _label(item.get("type")),
-                    "start_ms": start_ms,
-                    "completed_ms": completed_ms,
-                })
+                turn["items"].append(timing_item(payload, order))
 
     for turn_id, turn in turns.items():
         if not turn["requests"]:
@@ -225,32 +246,10 @@ def analyze_file(path: Path) -> dict[str, Any]:
         items = sorted(turn["items"], key=lambda row: row["order"])
         for index, request in enumerate(requests):
             previous_order = requests[index - 1]["order"] if index else -1
-            candidates = [
-                item for item in items
-                if previous_order < item["order"] < request["order"]
-                and item["type"] in GENERATION_TYPES
-                and item["start_ms"] is not None
-                and item["start_ms"] <= request["timestamp_ms"]
-            ]
-            if not candidates:
-                continue
-            first = min(candidates, key=lambda item: (item["start_ms"], item["order"]))
+            window = [item for item in items if previous_order < item["order"] < request["order"]]
             boundary = turn["start_ms"] if index == 0 else requests[index - 1]["timestamp_ms"]
-            if boundary is None:
-                continue
-            for item in items:
-                if not (previous_order < item["order"] < first["order"]):
-                    continue
-                if item["type"] in GENERATION_TYPES or item["completed_ms"] is None:
-                    continue
-                boundary = max(boundary, item["completed_ms"])
-            if first["start_ms"] < boundary:
-                continue
-            request["ttft_ms"] = first["start_ms"] - boundary
-            generation_ms = request["timestamp_ms"] - first["start_ms"]
-            request["generation_ms"] = generation_ms
-            if generation_ms >= MIN_GENERATION_MS and request["usage"]["output_tokens"] > 0:
-                request["speed_tps"] = request["usage"]["output_tokens"] * 1000 / generation_ms
+            request["ttft_ms"], request["generation_ms"], request["speed_tps"] = request_timing(
+                window, boundary, request["timestamp_ms"], request["usage"]["output_tokens"])
         result["requests"].extend(requests)
         if turn.get("start_ms") is not None or turn.get("completed_ms") is not None:
             result["turn_meta"][turn_id] = {

@@ -210,7 +210,7 @@ class UsageRepository:
         index["partial"] = bool(index["warnings"] or index["conflicts"] or index["file_errors"])
         return index
 
-    def get_thread_index(self) -> dict[str, dict[str, Any]]:
+    def open_thread_index(self) -> sqlite3.Connection | None:
         candidates: list[tuple[int, Path]] = []
         if self.codex_home.is_dir():
             for path in self.codex_home.glob("state_*.sqlite"):
@@ -218,11 +218,16 @@ class UsageRepository:
                 if match:
                     candidates.append((int(match.group(1)), path))
         if not candidates:
-            return {}
+            return None
         database = max(candidates, key=lambda item: item[0])[1]
+        return sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)
+
+    def get_thread_index(self) -> dict[str, dict[str, Any]]:
         output: dict[str, dict[str, Any]] = {}
         try:
-            connection = sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)
+            connection = self.open_thread_index()
+            if connection is None:
+                return {}
             try:
                 columns = {row[1] for row in connection.execute("pragma table_info(threads)")}
                 required = {"id", "rollout_path", "title", "cwd", "model", "updated_at_ms", "archived"}

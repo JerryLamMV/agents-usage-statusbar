@@ -102,6 +102,19 @@ class UsageService:
             add_usage(totals, recorded)
         return totals, unassigned
 
+    def overlay_totals(self, day: str) -> tuple[dict[str, int], int | None]:
+        """Compute both counters from the same deduplicated set of rollouts."""
+        index, _, groups = self._prepare()
+        sessions = {}
+        for key, group in groups.items():
+            if group["modern"] or group["legacy"] or group["checkpoints"]:
+                usage, _ = self._session_totals(groups, [key])
+                sessions[key] = usage["total_tokens"]
+        if not sessions or index["file_errors"]:
+            return sessions, None
+        today = self._records(groups, groups, {day})
+        return sessions, sum(row["usage"]["total_tokens"] for row in today)
+
     def list_sessions(self, limit: int = 30, include_children: bool = False) -> dict[str, Any]:
         if not 1 <= limit <= 200:
             raise ValueError("limit must be between 1 and 200")
