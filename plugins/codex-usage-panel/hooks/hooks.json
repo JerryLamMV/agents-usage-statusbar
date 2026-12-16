@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B -c \"import os,sys,runpy; p=os.path.join(os.environ['PLUGIN_ROOT'],'server'); sys.path.insert(0,p); runpy.run_path(os.path.join(p,'title_hook.py'),run_name='__main__')\"",
+            "commandWindows": "py -I -B -c \"import os,sys,runpy; p=os.path.join(os.environ['PLUGIN_ROOT'],'server'); sys.path.insert(0,p); runpy.run_path(os.path.join(p,'title_hook.py'),run_name='__main__')\"",
+            "async": true,
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

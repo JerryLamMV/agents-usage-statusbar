@@ -1,0 +1,13 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "codex_usage": {
+      "type": "stdio",
+      "command": "py",
+      "args": ["-B", "${PLUGIN_ROOT}/server/mcp_entry.py"],
+      "env": {
+        "PYTHONUTF8": "1"
+      }
+    }
+  }
+}

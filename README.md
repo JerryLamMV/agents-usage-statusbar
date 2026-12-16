@@ -1,0 +1,218 @@
+# Codex Usage Panel
+
+独立的 Codex 桌面版本地插件，提供官方 MCP 工具、会话侧栏面板和全局每日总览。项目只读解析 Codex 日志，展示会话 Token、每日 Token、TTFT 与估算生成速度，不依赖 Codex++。
+
+## 当前交付状态
+
+- 已实现 Python 标准库数据层、只读 CLI、stdio MCP 服务、官方 `thread` 与 `global` UI 入口。
+- 已实现会话面板、每日总览、浅色与深色主题、窄屏布局和开发预览。
+- 已用合成日志测试和本机真实日志只读扫描验证数据层。
+- 「Codex 会话用量」标签页自动显示估算速度和首 Token 延迟。每日总览仍显示区间中位数。
+
+## 功能
+
+### 会话面板
+
+- 最近完成轮次的 TTFT，优先使用 Codex 官方值。
+- 最近有效请求的估算 `tok/s`，同时显示中位数和样本覆盖率。
+- 会话累计 Token、输出 Token、缓存输入和推理输出。
+- 最近有效请求与最近 20 轮明细。
+- 通过右侧「+」打开「Codex 会话用量」。会话标签例如 `≈71.2 tok/s · TTFT 1.23s`。速度来自最近有效请求，TTFT 来自最近完成轮次，两项可能属于不同请求。`≈` 表示估算，`--` 表示暂无可靠样本。
+- 页面可见时每 3 秒检查一次，隐藏时每 15 秒检查一次，恢复可见时立即检查。关闭标签页停止轮询。宿主可暂停或卸载后台页面，折叠时无法保证持续运行。日志在请求完成后才提供生成速度所需的计数。
+- 默认使用工具请求的 `_meta.threadId`。从下拉列表选择历史会话可固定查看，选「跟随当前聊天」可恢复自动选择。显式传入的会话 ID 优先。首次缺少宿主 ID 时，面板固定环境指定或最近的会话，并显示来源。手动刷新可重新加载会话列表。
+- 自动检查会比较日志文件元数据。没有变化时沿用上次结果，失败时提示并退避重试。
+
+### 聊天主标题（0.1.6，默认开启）
+
+在 Codex 桌面版打开「设置 → Hooks」，找到 `codex-usage-panel@codex-usage-panel-local` 的 **Stop**，检查并信任当前版本。CLI 可以用 `/hooks`。升级后脚本有变化时需要重新审核。未信任或被禁用的钩子不会运行，右侧标签不受影响。
+
+正常完成一轮对话后，后台钩子读取这一轮的统计，更新同一聊天保存的名称，例如 `项目排查 · ≈43.97 tok/s · TTFT 1.23s`。无需再发消息或打开面板。使用该名称的侧栏等位置也可能同步。新聊天和已有聊天在各自完成下一轮时生效，不会一次改名所有历史会话。
+
+- 速度取本轮有效请求的估算速度中位数，可能与右侧标签的最近有效请求不同。TTFT 优先使用本轮官方值，估算带 `≈`，缺值显示 `--`。
+- 仅更新标题末尾的指标，保留手动命名。每轮结束刷新一次，生成过程中不逐字刷新。中断的轮次、子线程和没有已保存名称的聊天会跳过。
+- 若要单独停用，可说“关闭这条聊天的标题指标并移除后缀”。也可执行下方命令。`disable` 只停止后续更新，已有后缀可以手动删掉。`status` 只检查该聊天的偏好，钩子的信任状态以 Codex 设置为准。
+
+```powershell
+$hook = 'D:\Project\OpenSource\codex-usage-panel\plugins\codex-usage-panel\server\title_hook.py'
+py -B $hook status $env:CODEX_THREAD_ID
+py -B $hook disable $env:CODEX_THREAD_ID
+py -B $hook enable $env:CODEX_THREAD_ID
+```
+
+开关使用 `%LOCALAPPDATA%\codex-usage-panel\title\<UUID>.disabled` 标记。旧版未开启和已关闭的聊天均没有标记，升级后统一采用默认开启。可在 Hooks 设置中禁用此插件的 Stop 钩子以全局停用。
+
+钩子通过本机 `codex app-server --stdio` 的 `thread/read` 和 `thread/name/set` 操作标题。需要可用的 Codex CLI，优先使用桌面提供的 `CODEX_APP_RUNTIME_CLI_PATH`，其次使用 PATH。后台最多等待 5 秒让本轮完成记录写入日志。记录缺失、会话 ID 或日志路径不匹配、该轮已过期、名称没变化或本机接口不可用时不改名。钩子不向聊天注入指令。
+
+### 每日总览
+
+- 最近 7、14、30 或 90 天切换。
+- 今日与所选区间的输入、输出和总 Token。
+- 每日趋势柱状图与逐日明细。
+- 每日 TTFT 中位数、估算速度中位数和样本数。
+- 活动、归档及可识别子线程的请求统计。
+
+## 目录
+
+```text
+codex-usage-panel/
+├── .agents/plugins/marketplace.json
+├── plugins/codex-usage-panel/
+│   ├── plugin.json
+│   ├── mcp.json
+│   ├── hooks/hooks.json
+│   ├── server/
+│   │   ├── codex_usage/
+│   │   ├── title_hook.py
+│   │   ├── usage_cli.py
+│   │   └── mcp_entry.py
+│   ├── skills/usage/SKILL.md
+│   └── ui/
+│       ├── src/
+│       ├── dist/
+│       └── dev/
+├── scripts/check.py
+├── tests/
+└── docs/superpowers/
+```
+
+## 环境要求
+
+- Python 3.11 或更高版本。Windows 插件默认使用 `py` 启动器，终端示例使用 `python`。系统本地时区只需标准库，显式指定 IANA 时区名时需要该解释器能读取对应时区数据库。
+- Codex 桌面版需要支持本地 stdio MCP 插件、MCP Apps 和 OpenAI MCP Extensions。
+- 只有构建 UI 时需要 Node.js 20+ 和 npm。插件运行时直接使用已构建的 `ui/dist`，不访问 CDN。
+
+## 本地安装
+
+以下命令会修改当前用户的 Codex 插件配置，请仅在你准备实际安装时执行。
+
+```powershell
+codex plugin marketplace add 'D:\Project\OpenSource\codex-usage-panel'
+codex plugin add codex-usage-panel@codex-usage-panel-local
+```
+
+安装后可从两个入口打开面板。
+
+- 在全局导航中查找“Codex 每日总览”，或尝试[全局入口深链接](codex://plugins/codex-usage-panel@codex-usage-panel-local/app/open_daily_overview)。
+- 在会话右侧添加内容标签页时查找“Codex 会话用量”。
+- 支持 MCP Apps 的对话也可以请求使用插件调用 `open_daily_overview` 或 `open_session_panel`。
+
+如果已有聊天没加载新工具，可先新建一个本地聊天再检查。若仍没有入口，保存工作后完全退出并重新打开 Codex。使用 `codex plugin list -m codex-usage-panel-local --json` 检查版本、安装和启用状态。
+
+### 卸载
+
+```powershell
+codex plugin remove codex-usage-panel@codex-usage-panel-local
+codex plugin marketplace remove codex-usage-panel-local
+```
+
+## 直接使用 CLI
+
+以下命令只读访问日志。结构化缓存默认写入 `%LOCALAPPDATA%\codex-usage-panel\cache`。
+
+```powershell
+$cli = 'D:\Project\OpenSource\codex-usage-panel\plugins\codex-usage-panel\server\usage_cli.py'
+
+python -B $cli sessions --limit 10 --timezone Asia/Shanghai --pretty
+python -B $cli session --timezone Asia/Shanghai --pretty
+python -B $cli daily --days 14 --timezone Asia/Shanghai --pretty
+```
+
+也支持以下选项。
+
+- `--codex-home` 指定 Codex 数据目录，默认 `CODEX_HOME` 或 `~/.codex`。
+- `--cache-dir` 指定结构化缓存目录。
+- `session --thread-id '会话ID'` 可指定上面 `sessions` 结果中的 `thread_id`。
+- `session --include-children` 包含可识别的子线程。每个线程单独核对累计快照后，再对各线程求和。
+- `daily --days` 接受 1 到 365。
+
+## 统计口径
+
+### Token
+
+`total_tokens = input_tokens + output_tokens`。
+
+缓存输入已经包含在输入中，推理输出通常已经包含在输出中，二者只用于拆分展示，不再叠加到总量。新格式按 `thread_id + response_id` 对请求增量去重。旧格式从连续累计快照求正向差分，首个快照作为基线，避免把继承历史错误计入当天。
+
+会话累计取可归属请求总量与最新线程累计快照的较大者。每日总览只计入具有本地日期依据的增量。累计快照多出的部分显示为“历史未归属”，不会虚构日期。
+
+### TTFT
+
+轮次表优先使用 `task_complete.time_to_first_token_ms`，来源标记为 `turn_official`。官方值缺失时，使用首个可见生成片段与请求边界的差值，来源标记为 `request_estimate`。
+
+### 生成速度
+
+生成速度是日志估算值，不是模型服务端返回的精确速率。
+
+```text
+速度（tok/s）= 请求输出 Token × 1000 / (响应完成时间戳毫秒值 - 首个可见生成片段开始时间戳毫秒值)
+```
+
+生成片段包括 `Reasoning` 和 `AgentMessage`。区间覆盖后续文本和工具参数生成，排除已知工具执行与模型等待。持续时间为负、为零或不足 100 ms 的样本不显示速度。缺少可见生成片段时返回 `null`，界面显示 `--`。
+
+### 日期与会话
+
+- 默认使用系统本地时区，可设置 `CODEX_USAGE_TIMEZONE` 或传入 `--timezone`。
+- 扫描 `sessions` 和 `archived_sessions` 下的 `rollout-*.jsonl`。
+- 线程标题、工作目录和归档状态来自最高版本 `state_*.sqlite`，连接使用 `mode=ro`。
+- SQLite 不可用时仍可解析日志，会话标题退化为短 ID。
+- 当工具请求缺少宿主线程 ID 时，服务端可读取 `CODEX_THREAD_ID` 或 `OPENAI_THREAD_ID`，否则默认选择最近更新的根会话并明确标记为“最近会话”。
+
+## 隐私与缓存
+
+统计只读解析本地日志和线程索引，不用聊天正文生成指标。标题钩子通过 Codex 官方接口更新保存的会话名称，插件不直接写入 Codex 日志或数据库。解析器只提取时间、模型、标识、工作目录、标题、用量和计时字段。
+
+结构化缓存不保存聊天正文、首条用户消息、推理内容、命令参数、工具输出、凭据或环境变量值。缓存包含会话标识、标题、工作目录和统计信息，仍应按本地个人数据保护。
+
+清理缓存不会影响 Codex 数据。
+
+```powershell
+Remove-Item -LiteralPath "$env:LOCALAPPDATA\codex-usage-panel\cache" -Recurse
+```
+
+## 开发与验证
+
+```powershell
+Set-Location 'D:\Project\OpenSource\codex-usage-panel'
+python -B scripts/check.py --quick
+```
+
+检查脚本运行全部单元测试、CLI 子进程测试、MCP 协议测试、UI 构建测试和清单检查。
+
+单独重建 UI。
+
+```powershell
+Set-Location 'D:\Project\OpenSource\codex-usage-panel\plugins\codex-usage-panel\ui'
+npm ci
+npm run build
+```
+
+开发预览使用静态示例数据，可检查浅色、深色和窄屏布局。
+
+```powershell
+Set-Location 'D:\Project\OpenSource\codex-usage-panel\plugins\codex-usage-panel\ui'
+python -B -m http.server 8765 --bind 127.0.0.1
+```
+
+打开 `http://127.0.0.1:8765/dev/preview.html?view=session` 或 `http://127.0.0.1:8765/dev/preview.html?view=daily&theme=dark`。
+
+## 故障处理
+
+- 若 MCP 启动报 `program not found`，请检查桌面环境能否运行 `py -B --version`。开发终端激活的虚拟环境可能不在桌面环境的 PATH 中。必要时将 `mcp.json` 的 `command` 改为可用 Python 解释器的绝对路径，再重新安装插件。
+- 面板显示部分数据。查看 `warnings`，常见原因包括旧历史无法归日、累计回退、损坏行或单文件读取失败。
+- TTFT 或速度显示 `--`。表示没有可靠计时样本，Token 统计不受影响。
+- 若选择器显示已固定，请选择「跟随当前聊天」。若宿主未传当前会话标识，可以从列表中手动选择，或显式传入 `thread_id`。
+- 缓存异常。删除缓存目录后刷新，服务端会回退到重新解析。
+
+## 当前版本未提供
+
+费用估算、额度查询、常驻输入框状态条、远程同步，以及在宿主缺少线程标识时自动识别当前聊天。
+
+## 官方参考
+
+- [Codex Hooks](https://developers.openai.com/codex/hooks/)
+- [Codex App Server](https://developers.openai.com/codex/app-server/)
+
+- [插件打包](https://developers.openai.com/plugins/build/plugins)
+- [MCP Apps UI](https://developers.openai.com/plugins/build/chatgpt-ui)
+- [OpenAI MCP Extensions](https://developers.openai.com/plugins/build/extensions)
+- [OpenAI MCP Extensions 规范](https://github.com/openai/mcp-extensions/blob/main/docs/spec.md)
