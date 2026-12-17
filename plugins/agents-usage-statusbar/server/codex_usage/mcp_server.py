@@ -152,7 +152,7 @@ class McpServer:
                 response = _result({
                     "protocolVersion": protocol,
                     "capabilities": {"tools": {"listChanged": False}, "resources": {"subscribe": False, "listChanged": False}},
-                    "serverInfo": {"name": "codex-usage-panel", "version": __version__},
+                    "serverInfo": {"name": "agents-usage-statusbar", "version": __version__},
                 })
             elif method == "ping":
                 response = _result({})

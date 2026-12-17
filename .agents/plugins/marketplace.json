@@ -1,14 +1,14 @@
 {
-  "name": "codex-usage-panel-local",
+  "name": "agents-usage-statusbar-local",
   "interface": {
-    "displayName": "Codex Usage Panel Local"
+    "displayName": "agents-usage-statusbar"
   },
   "plugins": [
     {
-      "name": "codex-usage-panel",
+      "name": "agents-usage-statusbar",
       "source": {
         "source": "local",
-        "path": "./plugins/codex-usage-panel"
+        "path": "./plugins/agents-usage-statusbar"
       },
       "policy": {
         "installation": "AVAILABLE",

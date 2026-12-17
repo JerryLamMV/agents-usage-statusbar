@@ -8,6 +8,61 @@ from tests import SERVER
 
 @unittest.skipUnless(os.name == "nt", "Windows desktop overlay")
 class OverlayTests(unittest.TestCase):
+    def test_startup_entry_is_idempotent_and_can_be_removed(self):
+        script = r"""
+            $ErrorActionPreference = 'Stop'
+            Add-Type -Path (Join-Path (Get-Location) 'Startup.cs')
+            $path = 'Software\\AgentsUsageStatusbarTests\\' + [Guid]::NewGuid().ToString('N')
+            $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($path)
+            try {
+                [OverlayStartup]::Enable($key, 'C:\\Program Files\\Codex Usage\\AgentsUsageStatusbar.exe')
+                $first = [OverlayStartup]::RegisteredCommand($key)
+                [OverlayStartup]::Enable($key, 'C:\\Program Files\\Codex Usage\\AgentsUsageStatusbar.exe')
+                $second = [OverlayStartup]::RegisteredCommand($key)
+                [OverlayStartup]::Disable($key)
+                $missing = [OverlayStartup]::RegisteredCommand($key)
+                $first
+                $second
+                if ($null -eq $missing) { 'removed' }
+            }
+            finally {
+                $key.Dispose()
+                [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKeyTree($path, $false)
+            }
+        """
+        output = subprocess.check_output(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+            cwd=SERVER.parent / "overlay", text=True, timeout=20,
+        )
+        command = '"C:\\Program Files\\Codex Usage\\AgentsUsageStatusbar.exe"'
+        self.assertEqual(output.splitlines(), [command, command, "removed"])
+
+    def test_strip_fits_below_composer_without_crossing_window_edge(self):
+        script = r"""
+            $ErrorActionPreference = 'Stop'
+            . .\overlay.ps1
+            $place = [ComposerOverlay].GetMethod('Place', [Reflection.BindingFlags]'Static,NonPublic')
+            $box = [Windows.Rect]::new(277, 926, 667, 98)
+            function Get-Placement([double]$scale, [int]$width, [double]$bottom) {
+                $bounds = $place.Invoke($null, @($box, $scale, $width, $bottom))
+                if ($bounds.IsEmpty) { 'hidden' } else { $bounds.X, $bounds.Y, $bounds.Width, $bounds.Height -join ',' }
+            }
+            Get-Placement 1 472 1040
+            Get-Placement 1 472 1039
+            Get-Placement 1.25 472 1044
+            Get-Placement 1.5 472 1048
+            Get-Placement 1.5 272 1048
+            $box = [Windows.Rect]::new(-940, 700, 667, 98)
+            Get-Placement 1 472 1040
+        """
+        output = subprocess.check_output(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+            cwd=SERVER.parent / "overlay", text=True, timeout=15,
+        )
+        self.assertEqual(output.splitlines(), [
+            "464,1024,472,16", "hidden", "344,1024,590,20", "hidden", "524,1024,408,24", "-753,798,472,16",
+        ])
+
     def test_token_counts_use_two_decimals_in_millions_and_billions(self):
         script = r"""
             $ErrorActionPreference = 'Stop'

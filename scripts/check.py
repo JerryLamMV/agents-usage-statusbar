@@ -8,7 +8,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PLUGIN = ROOT / "plugins" / "codex-usage-panel"
+PLUGIN = ROOT / "plugins" / "agents-usage-statusbar"
 
 
 def validate_layout() -> None:

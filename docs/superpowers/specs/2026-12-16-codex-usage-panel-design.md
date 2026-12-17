@@ -10,7 +10,7 @@
 
 ## 官方插件结构
 
-项目根目录是本地 marketplace，实际插件位于 `plugins/codex-usage-panel`。
+项目根目录是本地 marketplace，实际插件位于 `plugins/agents-usage-statusbar`。
 
 - `plugin.json` 使用 Agent Plugins 1.0 清单。
 - `mcp.json` 注册一个 Python stdio MCP 服务。

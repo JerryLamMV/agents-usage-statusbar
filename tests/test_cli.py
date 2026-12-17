@@ -10,7 +10,7 @@ from pathlib import Path
 from tests.fixtures import BASE_MS, session_event, usage_record, write_rollout
 
 
-CLI = Path(__file__).resolve().parents[1] / "plugins" / "codex-usage-panel" / "server" / "usage_cli.py"
+CLI = Path(__file__).resolve().parents[1] / "plugins" / "agents-usage-statusbar" / "server" / "usage_cli.py"
 
 
 class CliTests(unittest.TestCase):

@@ -1,4 +1,4 @@
-# Codex Usage Panel
+# agents-usage-statusbar
 
 独立的 Codex 桌面版本地插件，提供官方 MCP 工具、会话侧栏面板和全局每日总览。项目只读解析 Codex 日志，展示会话 Token、每日 Token、TTFT 与估算生成速度，不依赖 Codex++。
 
@@ -22,42 +22,58 @@
 - 默认使用工具请求的 `_meta.threadId`。从下拉列表选择历史会话可固定查看，选「跟随当前聊天」可恢复自动选择。显式传入的会话 ID 优先。首次缺少宿主 ID 时，面板固定环境指定或最近的会话，并显示来源。手动刷新可重新加载会话列表。
 - 自动检查会比较日志文件元数据。没有变化时沿用上次结果，失败时提示并退避重试。
 
-### 聊天主标题（0.1.6，默认开启）
+### 聊天主标题与左侧会话列表（默认关闭）
 
-在 Codex 桌面版打开「设置 → Hooks」，找到 `codex-usage-panel@codex-usage-panel-local` 的 **Stop**，检查并信任当前版本。CLI 可以用 `/hooks`。升级后脚本有变化时需要重新审核。未信任或被禁用的钩子不会运行，右侧标签不受影响。
+这两处共用保存的聊天名称。默认不向名称追加 `tok/s` 和 `TTFT`。右侧用量面板和 Windows 悬浮条可独立使用。旧版已写入的后缀会保留，可以手动编辑聊天名称删除，或在对应聊天中说“关闭这条聊天的标题指标并移除后缀”。
 
-正常完成一轮对话后，后台钩子读取这一轮的统计，更新同一聊天保存的名称，例如 `项目排查 · ≈43.97 tok/s · TTFT 1.23s`。无需再发消息或打开面板。使用该名称的侧栏等位置也可能同步。新聊天和已有聊天在各自完成下一轮时生效，不会一次改名所有历史会话。
+如需显示指标，在「设置 → Hooks」中审核并信任 `agents-usage-statusbar@agents-usage-statusbar-local` 的 **Stop** 钩子（CLI 使用 `/hooks`）。升级后脚本有变化时需要重新审核。仅信任钩子不会开启任何聊天的指标。
 
+在目标聊天中说“开启这条聊天的标题指标”，或在仓库根目录运行下方对应的命令。
+
+- 开启后，每轮正常完成时更新该聊天的名称，例如 `项目排查 · ≈43.97 tok/s · TTFT 1.23s`。
 - 速度取本轮有效请求的估算速度中位数，可能与右侧标签的最近有效请求不同。TTFT 优先使用本轮官方值，估算带 `≈`，缺值显示 `--`。
 - 仅更新标题末尾的指标，保留手动命名。每轮结束刷新一次，生成过程中不逐字刷新。中断的轮次、子线程和没有已保存名称的聊天会跳过。
-- 若要单独停用，可说“关闭这条聊天的标题指标并移除后缀”。也可执行下方命令。`disable` 只停止后续更新，已有后缀可以手动删掉。`status` 只检查该聊天的偏好，钩子的信任状态以 Codex 设置为准。
+- `status` 只检查当前聊天的偏好，钩子的信任状态以 Codex 设置为准。`disable` 只停止后续更新。
 
 ```powershell
-$hook = 'D:\Project\OpenSource\codex-usage-panel\plugins\codex-usage-panel\server\title_hook.py'
-py -B $hook status $env:CODEX_THREAD_ID
-py -B $hook disable $env:CODEX_THREAD_ID
-py -B $hook enable $env:CODEX_THREAD_ID
+$hook = '.\plugins\agents-usage-statusbar\server\title_hook.py'
+# 按需选择一条命令
+py -B $hook status $env:CODEX_THREAD_ID   # 查询
+py -B $hook enable $env:CODEX_THREAD_ID   # 开启
+py -B $hook disable $env:CODEX_THREAD_ID  # 关闭
 ```
 
-开关使用 `%LOCALAPPDATA%\codex-usage-panel\title\<UUID>.disabled` 标记。旧版未开启和已关闭的聊天均没有标记，升级后统一采用默认开启。可在 Hooks 设置中禁用此插件的 Stop 钩子以全局停用。
+开启时会创建 `%LOCALAPPDATA%\codex-usage-panel\title\<UUID>.enabled`，关闭时删除。没有启用标记的聊天保持关闭。旧版 `.disabled` 标记优先，显式开启时会清除它。可在 Hooks 设置中禁用此插件的 Stop 钩子以全局停用。
 
 钩子通过本机 `codex app-server --stdio` 的 `thread/read` 和 `thread/name/set` 操作标题。需要可用的 Codex CLI，优先使用桌面提供的 `CODEX_APP_RUNTIME_CLI_PATH`，其次使用 PATH。后台最多等待 5 秒让本轮完成记录写入日志。记录缺失、会话 ID 或日志路径不匹配、该轮已过期、名称没变化或本机接口不可用时不改名。钩子不向聊天注入指令。
 
-### 输入框右上方的悬浮条（Windows）
+### 输入框下方靠右的悬浮条（Windows）
 
-在仓库根目录用 PowerShell 启动。悬浮条在后台独立运行，重复启动只保留一个实例。退出 Windows 后需重新启动。
+在仓库根目录用 PowerShell 启动。悬浮条在后台独立运行，重复启动只保留一个实例。
 
 ```powershell
-.\plugins\codex-usage-panel\overlay\overlay.ps1
+.\plugins\agents-usage-statusbar\overlay\overlay.ps1
 ```
 
 关闭悬浮条时运行以下命令。
 
 ```powershell
-.\plugins\codex-usage-panel\overlay\overlay.ps1 -Stop
+.\plugins\agents-usage-statusbar\overlay\overlay.ps1 -Stop
 ```
 
-悬浮条使用 Windows 自带的 Windows PowerShell 5.1、.NET Framework 和 UI Automation。商店版 Codex 输入框上方靠右显示一条无边框、鼠标可穿透的胶囊，随输入框上边缘移动。右侧以文字显示估算速度（t/s）和 TTFT。切到另一块屏幕上的应用时，只要胶囊所在区域仍然可见，悬浮条就会继续显示。最小化 Codex、遮住指标区域、输入框不可见、位置不唯一或上方空间不足时自动隐藏。宿主升级后控件标识可能变化。
+需要分发时，在仓库根目录运行 `.\plugins\agents-usage-statusbar\overlay\build.ps1`。生成的 `plugins/agents-usage-statusbar/overlay/dist/` 是分发包：把整个目录压缩给用户，运行 `AgentsUsageStatusbar.exe` 启动，运行 `AgentsUsageStatusbar.exe --stop` 关闭。用量读取需要用户安装 Python 3.11+；没有 Python 时仍可显示聊天标题中的指标后缀。
+
+把当前分发包注册为登录后自动启动，无需管理员权限。
+
+```powershell
+.\plugins\agents-usage-statusbar\overlay\dist\AgentsUsageStatusbar.exe --enable-startup
+```
+
+取消自动启动使用 `AgentsUsageStatusbar.exe --disable-startup`。`--stop` 只关闭当前进程，不取消登录启动。移动分发包后需要在新位置重新执行启用命令。
+
+悬浮条使用 Windows 自带的 Windows PowerShell 5.1、.NET Framework 和 UI Automation。指标紧贴商店版 Codex 输入框下边缘，右侧留出 8px，背景透明、无边框，鼠标可穿透。高度为 16px，字号为 12px，随 Windows 显示缩放调整。
+
+悬浮条只在输入框下方显示。下方空间不足、输入框不可见或位置不唯一、Codex 最小化时自动隐藏，空间恢复后自动显示。切到另一块屏幕上的应用时，只要指标区域仍然可见，悬浮条就会继续显示。宿主升级后控件标识可能变化。
 
 悬浮条约每 300 毫秒检查一次当前聊天。左侧计时从本轮开始累计，完成后保留最终耗时，直到下一轮开始重新计时。优先使用完成记录的 `duration_ms`，缺少该字段时按日志起止时间计算。无法确认耗时时显示 `本轮 --`。中间两项显示累计 Token 数，每约 2 秒在后台检查一次日志变化，用量记录写入后更新。累计数为输入与输出之和，缓存与推理 Token 不重复计入。
 
@@ -66,14 +82,14 @@ py -B $hook enable $env:CODEX_THREAD_ID
 
 会话和今日累计均保留两位小数，以 M（百万）显示，实际用量达到 1000M 时切换为 B（十亿）。零用量显示 `0.00M`，有消耗但不足 0.01M 时显示 `<0.01M`。宽度不足时隐藏两项累计，保留计时、速度和 TTFT。计时及速度按以下状态更新。
 
-悬浮条固定使用纯黑底色（`#000000`）和纯白文字（`#FFFFFF`）。速度和 TTFT 的数值分别按下表着色。
+悬浮条使用纯白文字（`#FFFFFF`），速度和 TTFT 的数值分别按下表着色。
 
 - **等待**。日志已记录本轮开始，首个生成片段尚未写入。缺值显示 `--`。
 - **输出**。检测到当前助手回复的段落、标题或列表连续增长时，按新增字符数和经过时间估算每秒生成的 Token 数（t/s）。用本会话最近最多 8 条有计数的助手消息校准字符与 Token 的比例，无样本时暂按每 Token 两个字符计算。
 - **本轮**。输出暂停约一秒，或当前内容无法用字符增量计量时，显示本轮最近一次有效请求的估算速度。工具运行期间计时继续。TTFT 在首个可用生成片段写入后显示请求估算值。
 - **完成**。显示本轮有效请求的估算速度中位数和官方 TTFT。缺少官方值时沿用首请求估算。速度前有 `≈`，TTFT 仅在使用估算值时带 `≈`。两项分别按下表着色。
 
-双屏实机验证时，保持 Codex 输入框可见，在另一屏的终端运行 `powershell.exe -NoProfile -File .\tests\check_overlay.ps1`。脚本核对常驻窗口的置顶状态和胶囊区域的屏幕像素，不保存截图。
+双屏实机验证时，保持 Codex 输入框可见，在另一屏的终端运行 `powershell.exe -NoProfile -File .\tests\check_overlay.ps1`。脚本核对常驻窗口的置顶状态、透明背景和屏幕上的白色文字，不保存截图。
 
 实时读取器由悬浮条通过 `py.exe` 或 `python.exe` 启动，按当前页面标题的 SHA-256 摘要在只读线程索引中查找唯一会话，再增量读取其日志。新聊天尚未命名、标题重名或读取器不可用时，速度和 TTFT 回退到当前标题的指标后缀，缺少后缀时显示 `--`。今日累计可在无法识别当前聊天时独立更新。
 
@@ -95,9 +111,9 @@ py -B $hook enable $env:CODEX_THREAD_ID
 ## 目录
 
 ```text
-codex-usage-panel/
+agents-usage-statusbar/
 ├── .agents/plugins/marketplace.json
-├── plugins/codex-usage-panel/
+├── plugins/agents-usage-statusbar/
 │   ├── plugin.json
 │   ├── mcp.json
 │   ├── hooks/hooks.json
@@ -131,24 +147,36 @@ codex-usage-panel/
 
 以下命令会修改当前用户的 Codex 插件配置，请仅在你准备实际安装时执行。
 
+插件标识已更新。若之前安装过旧版，只执行与原安装标识对应的卸载命令，再按新标识安装：
+
+```powershell
+# 原标识 codex-usage-panel
+codex plugin remove codex-usage-panel@codex-usage-panel-local
+codex plugin marketplace remove codex-usage-panel-local
+
+# 上一版标识 codex-usage-statusbar
+codex plugin remove codex-usage-statusbar@codex-usage-statusbar-local
+codex plugin marketplace remove codex-usage-statusbar-local
+```
+
 ```powershell
 codex plugin marketplace add 'D:\Project\OpenSource\codex-usage-panel'
-codex plugin add codex-usage-panel@codex-usage-panel-local
+codex plugin add agents-usage-statusbar@agents-usage-statusbar-local
 ```
 
 安装后可从两个入口打开面板。
 
-- 在全局导航中查找“Codex 每日总览”，或尝试[全局入口深链接](codex://plugins/codex-usage-panel@codex-usage-panel-local/app/open_daily_overview)。
+- 在全局导航中查找“Codex 每日总览”，或尝试[全局入口深链接](codex://plugins/agents-usage-statusbar@agents-usage-statusbar-local/app/open_daily_overview)。
 - 在会话右侧添加内容标签页时查找“Codex 会话用量”。
 - 支持 MCP Apps 的对话也可以请求使用插件调用 `open_daily_overview` 或 `open_session_panel`。
 
-如果已有聊天没加载新工具，可先新建一个本地聊天再检查。若仍没有入口，保存工作后完全退出并重新打开 Codex。使用 `codex plugin list -m codex-usage-panel-local --json` 检查版本、安装和启用状态。
+如果已有聊天没加载新工具，可先新建一个本地聊天再检查。若仍没有入口，保存工作后完全退出并重新打开 Codex。使用 `codex plugin list -m agents-usage-statusbar-local --json` 检查版本、安装和启用状态。
 
 ### 卸载
 
 ```powershell
-codex plugin remove codex-usage-panel@codex-usage-panel-local
-codex plugin marketplace remove codex-usage-panel-local
+codex plugin remove agents-usage-statusbar@agents-usage-statusbar-local
+codex plugin marketplace remove agents-usage-statusbar-local
 ```
 
 ## 直接使用 CLI
@@ -156,7 +184,7 @@ codex plugin marketplace remove codex-usage-panel-local
 以下命令只读访问日志。结构化缓存默认写入 `%LOCALAPPDATA%\codex-usage-panel\cache`。
 
 ```powershell
-$cli = 'D:\Project\OpenSource\codex-usage-panel\plugins\codex-usage-panel\server\usage_cli.py'
+$cli = 'D:\Project\OpenSource\codex-usage-panel\plugins\agents-usage-statusbar\server\usage_cli.py'
 
 python -B $cli sessions --limit 10 --timezone Asia/Shanghai --pretty
 python -B $cli session --timezone Asia/Shanghai --pretty
@@ -227,7 +255,7 @@ python -B scripts/check.py --quick
 单独重建 UI。
 
 ```powershell
-Set-Location 'D:\Project\OpenSource\codex-usage-panel\plugins\codex-usage-panel\ui'
+Set-Location 'D:\Project\OpenSource\codex-usage-panel\plugins\agents-usage-statusbar\ui'
 npm ci
 npm run build
 ```
@@ -235,7 +263,7 @@ npm run build
 开发预览使用静态示例数据，可检查浅色、深色和窄屏布局。
 
 ```powershell
-Set-Location 'D:\Project\OpenSource\codex-usage-panel\plugins\codex-usage-panel\ui'
+Set-Location 'D:\Project\OpenSource\codex-usage-panel\plugins\agents-usage-statusbar\ui'
 python -B -m http.server 8765 --bind 127.0.0.1
 ```
 

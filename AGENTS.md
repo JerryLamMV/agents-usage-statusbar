@@ -1,6 +1,6 @@
-# Codex Usage Panel 开发指南
+# agents-usage-statusbar 开发指南
 
-Codex Usage Panel 是独立的 Codex 桌面本地插件，通过 CLI、会话侧栏和全局每日总览展示 Token 用量、首 Token 延迟（TTFT）和估算生成速度。
+agents-usage-statusbar 是独立的 Codex 桌面本地插件，通过 CLI、会话侧栏、全局每日总览和 Windows 悬浮条展示 Token 用量、首 Token 延迟（TTFT）和估算生成速度。
 
 ## 操作与隐私边界
 
@@ -12,7 +12,7 @@ Codex Usage Panel 是独立的 Codex 桌面本地插件，通过 CLI、会话侧
 
 ## 按改动定位代码
 
-插件根目录为 `plugins/codex-usage-panel/`。市场清单 `.agents/plugins/marketplace.json`、`README.md`、`scripts/` 和 `tests/` 位于仓库根目录。
+插件根目录为 `plugins/agents-usage-statusbar/`。市场清单 `.agents/plugins/marketplace.json`、`README.md`、`scripts/` 和 `tests/` 位于仓库根目录。
 
 | 改动 | 入口与联动检查 |
 | --- | --- |
@@ -20,7 +20,7 @@ Codex Usage Panel 是独立的 Codex 桌面本地插件，通过 CLI、会话侧
 | 日志解析 | 在 `server/codex_usage/` 下，`parser.py` 逐行解析日志，`usage.py` 校验用量，`repository.py` 负责缓存和去重。若 `analyze_file()` 的持久化结构或计时口径改变，递增 `CACHE_VERSION` 并验证旧缓存失效后会重新解析日志。 |
 | CLI 与 MCP | `server/usage_cli.py` 与 `server/codex_usage/mcp_server.py` 复用 `service.py` 的 `UsageService`。MCP 标准输出只写逐行 JSON-RPC。改工具参数或 `structuredContent` 时，核对 `skills/usage/SKILL.md`、UI 调用、协议测试和 `README.md`。 |
 | 面板 | `open_session_panel` 对应 `thread`，`open_daily_overview` 对应 `global`。`ui/src/` 下的 `app.js` 对接宿主，`monitor.js` 管理选择和轮询，`view.js` 与 `styles.css` 负责渲染和主题。 |
-| 聊天主标题 | `hooks/hooks.json` 注册异步 Stop。`server/title_hook.py` 核对主线程 UUID、活动日志路径、最新完成轮次和单会话禁用标记。`server/codex_usage/title.py` 通过本机 `codex app-server --stdio` 保留已保存的原名，只更新末尾的指标后缀。无法核实时跳过。 |
+| 聊天主标题与左侧会话列表 | 标题指标默认关闭。`hooks/hooks.json` 注册异步 Stop。`server/title_hook.py` 核对主线程 UUID、单会话启用标记、活动日志路径和最新完成轮次。`server/codex_usage/title.py` 通过本机 `codex app-server --stdio` 保留已保存的原名，只更新末尾的指标后缀。无法核实时跳过。 |
 
 ## 统计与会话选择
 

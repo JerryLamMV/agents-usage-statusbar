@@ -1,16 +1,16 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "codex-usage-panel",
+  "name": "agents-usage-statusbar",
   "version": "0.1.6",
-  "description": "Local Codex usage and automatic chat title updates with estimated speed and TTFT after each turn.",
+  "description": "Track local Codex usage, estimated generation speed, and TTFT. Chat title metrics are opt-in per chat.",
   "keywords": ["codex", "usage", "tokens", "ttft", "dashboard"],
   "extensions": {
     "com.openai": {
       "hooks": "./hooks/hooks.json",
       "interface": {
-        "displayName": "Codex Usage Panel",
-        "shortDescription": "每轮结束后自动更新聊天标题的估算速度和 TTFT",
-        "longDescription": "统计会话和每日用量。信任 Stop 钩子后，默认在每轮结束时更新保存的聊天名称，保留原名并替换指标后缀。可按聊天关闭。",
+        "displayName": "agents-usage-statusbar",
+        "shortDescription": "查看会话和每日用量、估算生成速度与 TTFT",
+        "longDescription": "聊天主标题和左侧会话列表默认不显示指标。信任 Stop 钩子并为指定聊天开启后，每轮结束时在原名后更新估算速度和 TTFT。",
         "category": "Productivity",
         "capabilities": ["Read"],
         "brandColor": "#10A37F",

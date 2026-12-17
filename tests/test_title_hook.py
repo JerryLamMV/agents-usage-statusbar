@@ -10,7 +10,7 @@ from unittest.mock import MagicMock, patch
 from tests import SERVER
 from tests.fixtures import (BASE_MS, item_completed, session_event, task_complete,
                             task_started, usage_record, write_rollout)
-from title_hook import completed_suffix, disabled_path, refresh, session_key
+from title_hook import completed_suffix, enabled_path, refresh, session_key
 from codex_usage.title import update_title
 from codex_usage.parser import analyze_file
 
@@ -48,28 +48,38 @@ class TitleHookTests(unittest.TestCase):
                           turn_id="last", transcript_path=str(self.path), last_assistant_message="PRIVATE")
         write_rollout(self.path, [session_event(CHAT), *turn()])
 
-    def disable(self):
-        disabled_path(CHAT).parent.mkdir(parents=True, exist_ok=True)
-        disabled_path(CHAT).touch()
+    def enable(self, key=CHAT):
+        marker = enabled_path(key)
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.touch()
 
-    def test_on_by_default_with_per_chat_opt_out(self):
+    def test_off_by_default_with_per_chat_opt_in(self):
         with patch("codex_usage.title.update_title", return_value=True) as update:
+            with patch("title_hook.transcript") as lookup:
+                self.assertFalse(refresh(self.event))
+                self.enable(OTHER)
+                self.assertFalse(refresh(self.event))
+                lookup.assert_not_called()
+                update.assert_not_called()
+            self.enable()
             self.assertTrue(refresh(self.event))
             self.assertEqual(update.call_args.args[:3], (CHAT, self.path.resolve(), " · ≈200.00 tok/s · TTFT 750ms"))
             self.assertTrue(refresh(dict(self.event, transcript_path=None)))
-            self.disable()
+            enabled_path(CHAT).unlink()
             self.assertFalse(refresh(self.event))
-            self.assertFalse(disabled_path(OTHER).exists())
+            self.assertTrue(enabled_path(OTHER).is_file())
             self.assertEqual(update.call_count, 2)
 
     def test_boundaries_before_reading_any_log(self):
+        self.enable()
+        self.enable(OTHER)
         with patch("codex_usage.parser.analyze_file") as parse:
             for change in [dict(session_id=OTHER), dict(agent_id="child"),
                            dict(hook_event_name="UserPromptSubmit"), dict(turn_id=None),
                            dict(transcript_path=str(self.home / self.path.name)),
                            dict(transcript_path=str(self.path).replace(CHAT, OTHER))]:
                 self.assertFalse(refresh(dict(self.event, **change)))
-            self.disable()
+            enabled_path(CHAT).with_suffix(".disabled").touch()
             self.assertFalse(refresh(self.event))
             parse.assert_not_called()
         for key in ["../unsafe", CHAT.replace("-", ""), None]:
@@ -78,6 +88,7 @@ class TitleHookTests(unittest.TestCase):
 
     @patch("codex_usage.title.update_title", return_value=True)
     def test_only_the_triggering_turn_when_latest(self, update):
+        self.enable()
         rows = [session_event(CHAT), *turn(), *turn(name="current", start=BASE_MS + 10000, ttft=999)]
         write_rollout(self.path, rows, trailing='{"timestamp":')
         self.assertFalse(refresh(self.event))
@@ -91,6 +102,7 @@ class TitleHookTests(unittest.TestCase):
 
     @patch("codex_usage.title.update_title", return_value=True)
     def test_wait_for_flush_and_recheck_when_writing(self, update):
+        self.enable()
         rows = [session_event(CHAT), *turn()]
         write_rollout(self.path, rows[:-1])
         with patch("title_hook.time.sleep", side_effect=lambda _: write_rollout(self.path, rows)):
@@ -100,7 +112,7 @@ class TitleHookTests(unittest.TestCase):
         write_rollout(self.path, [*rows, *turn(name="next", start=BASE_MS + 10000)])
         self.assertFalse(still_current())
         self.assertTrue(refresh(dict(self.event, turn_id="next")))
-        self.disable()
+        enabled_path(CHAT).unlink()
         self.assertFalse(update.call_args.args[3]())
 
     def test_estimates_duplicates_and_foreign_turn(self):
@@ -111,6 +123,7 @@ class TitleHookTests(unittest.TestCase):
         info["requests"][-1]["usage"] = {}
         self.assertIsNone(completed_suffix(info, CHAT, "last"))
         write_rollout(self.path, [session_event(OTHER), *turn(OTHER)])
+        self.enable()
         with patch("codex_usage.title.update_title") as update:
             self.assertFalse(refresh(self.event))
             update.assert_not_called()
@@ -173,20 +186,26 @@ class TitleHookTests(unittest.TestCase):
 
         def invoke(data):
             result = subprocess.run(cmd, shell=True, input=data, capture_output=True, text=True,
+                                    env=dict(os.environ, CODEX_APP_RUNTIME_CLI_PATH=sys.executable),
                                     check=True, timeout=command["timeout"], cwd=self.home)
             self.assertEqual(result.stderr, "")
             return result.stdout
 
-        self.assertEqual(switch("status"), "enabled")
+        self.assertEqual(switch("status"), "disabled")
+        self.assertFalse(enabled_path(CHAT).parent.exists())
         self.assertEqual(json.loads(invoke("{invalid")), {})
         data = json.dumps(self.event)
-        disabled_path(CHAT).parent.mkdir(parents=True)
-        disabled_path(CHAT).with_suffix(".enabled").touch()
-        self.assertEqual(switch("disable"), "disabled")
-        self.assertFalse(disabled_path(CHAT).with_suffix(".enabled").exists())
         self.assertEqual(json.loads(invoke(data)), {})
+        legacy = enabled_path(CHAT).with_suffix(".disabled")
+        legacy.parent.mkdir(parents=True)
+        legacy.touch()
+        self.assertEqual(switch("status"), "disabled")
         self.assertEqual(switch("enable"), "enabled")
-        with patch.dict(os.environ, CODEX_APP_RUNTIME_CLI_PATH=sys.executable):
-            output = invoke(data)
-            self.assertEqual(json.loads(output), {})
-            self.assertNotIn("PRIVATE", output)
+        self.assertFalse(legacy.exists())
+        self.assertEqual(switch("status"), "enabled")
+        output = invoke(data)
+        self.assertEqual(json.loads(output), {})
+        self.assertNotIn("PRIVATE", output)
+        self.assertEqual(switch("disable"), "disabled")
+        self.assertFalse(enabled_path(CHAT).exists())
+        self.assertEqual(switch("status"), "disabled")

@@ -1,7 +1,6 @@
 using System;
 using System.Diagnostics;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
@@ -94,11 +93,11 @@ public sealed class ComposerOverlay : Form
     private static readonly Condition Edit = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit);
     // Index by Grade: missing, fast, normal, slow, very slow.
     private static readonly int[] Palette = { 0xffffff, 0x58dbad, 0x80baff, 0xffb865, 0xff8c94 };
-    private const int StripHeight = 24;
+    private const int StripHeight = 16;
     private const int StripWidth = 272;
-    private const int ActivityWidth = 96;
-    private const int TotalsWidth = 232;
-    private const int Divider = 132;
+    private const int ActivityWidth = 84;
+    private const int TotalsWidth = 200;
+    private const int RateWidth = 86;
     private const TextFormatFlags Format = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine |
                                            TextFormatFlags.VerticalCenter;
 
@@ -196,6 +195,16 @@ public sealed class ComposerOverlay : Form
         }
     }
 
+    private static Rectangle Place(System.Windows.Rect box, double scale, int logicalWidth, double bottom)
+    {
+        int height = (int)Math.Round(StripHeight * scale);
+        int width = (int)Math.Round(logicalWidth * scale);
+        int right = (int)Math.Floor(box.Right - 8 * scale);
+        int top = (int)Math.Ceiling(box.Bottom);
+        if (height <= 0 || right - width < box.Left || top + height > bottom) return Rectangle.Empty;
+        return new Rectangle(right - width, top, width, height);
+    }
+
     private Sample Read(IntPtr hwnd)
     {
         var root = AutomationElement.FromHandle(hwnd);
@@ -217,27 +226,17 @@ public sealed class ComposerOverlay : Form
 
         double scale = GetDpiForWindow(hwnd) / 96.0;
         var screen = Screen.FromHandle(hwnd).WorkingArea;
-        int height = (int)(StripHeight * scale);
-        int top = (int)Math.Floor(box.Top - 4 * scale) - height;
-        int width = (int)(StripWidth * scale);
-        int right = (int)box.Right - (int)(8 * scale);
-        var bounds = new Rectangle(right - width, top, width, height);
-        if (height <= 0 || top < root.Current.BoundingRectangle.Top ||
-            bounds.Left < box.Left || !screen.Contains(bounds) || !Uncovered(hwnd, bounds)) return null;
-
-        UsageStrip strip = live.Read(title, composer);
-        if (title != page.Current.Name || !Available(hwnd)) return null;
-        foreach (int extra in new[] { ActivityWidth, TotalsWidth })
+        double bottom = Math.Min(page.Current.BoundingRectangle.Bottom, root.Current.BoundingRectangle.Bottom);
+        foreach (int width in new[] { StripWidth + TotalsWidth, StripWidth })
         {
-            width = bounds.Width + (int)(extra * scale);
-            var extended = new Rectangle(right - width, top, width, height);
-            if (extended.Left < box.Left || !screen.Contains(extended) || !Uncovered(hwnd, extended))
-                break;
-            bounds = extended;
-            if (extra == TotalsWidth) strip.ShowTotals = true;
+            var bounds = Place(box, scale, width, bottom);
+            if (bounds.IsEmpty || !screen.Contains(bounds) || !Uncovered(hwnd, bounds)) continue;
+            UsageStrip strip = live.Read(title, composer);
+            if (title != page.Current.Name || !Available(hwnd) || composer.Current.BoundingRectangle != box) return null;
+            strip.ShowTotals = width > StripWidth;
+            return new Sample { Bounds = bounds, Metrics = strip };
         }
-
-        return new Sample { Bounds = bounds, Metrics = strip };
+        return null;
     }
 
     private void Display(Sample sample)
@@ -339,24 +338,13 @@ public sealed class ComposerOverlay : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         var graphics = e.Graphics;
-        graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        float inset = Height * .09f;
-        float diameter = Height - inset * 2;
         float scale = (float)Height / StripHeight;
-        bool compact = Width < 320 * scale;
-        int counts = metrics.ShowTotals ? TotalsWidth : 0;
-        int logicalWidth = StripWidth + ActivityWidth + counts;
-        int timerWidth = compact ? (int)(84 * scale) : Width * ActivityWidth / logicalWidth;
-        int countWidth = Width * counts / logicalWidth / 2;
+        int timerWidth = (int)(ActivityWidth * scale);
+        int countWidth = metrics.ShowTotals ? (int)(TotalsWidth * scale / 2) : 0;
         int speedLeft = timerWidth + 2 * countWidth;
-        int split = speedLeft + (Width - speedLeft) * Divider / StripWidth;
-        using (var outline = new GraphicsPath())
+        int split = speedLeft + (int)(RateWidth * scale);
         using (var line = new Pen(Color.FromArgb(71, 71, 71), Math.Max(1, Height / 20f)))
         {
-            outline.AddArc(inset, inset, diameter, diameter, 90, 180);
-            outline.AddArc(Width - inset - diameter, inset, diameter, diameter, -90, 180);
-            outline.CloseFigure();
-            graphics.FillPath(Brushes.Black, outline);
             graphics.DrawLine(line, split, Height * .23f, split, Height * .77f);
             graphics.DrawLine(line, timerWidth, Height * .23f, timerWidth, Height * .77f);
             if (countWidth > 0)
@@ -366,8 +354,8 @@ public sealed class ComposerOverlay : Form
             }
         }
 
-        using (var number = new Font("Segoe UI Semibold", (compact ? 14.08f : 15.68f) * scale, GraphicsUnit.Pixel))
-        using (var label = new Font("Segoe UI", (compact ? 12.96f : 14.72f) * scale, GraphicsUnit.Pixel))
+        using (var number = new Font("Segoe UI Semibold", 12 * scale, GraphicsUnit.Pixel))
+        using (var label = new Font("Segoe UI", 12 * scale, GraphicsUnit.Pixel))
         {
             TextRenderer.DrawText(graphics, metrics.Activity, label, new Rectangle(0, 0, timerWidth, Height),
                 Color.White, Format | TextFormatFlags.HorizontalCenter);
