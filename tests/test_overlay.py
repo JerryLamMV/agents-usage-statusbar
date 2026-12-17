@@ -8,6 +8,35 @@ from tests import SERVER
 
 @unittest.skipUnless(os.name == "nt", "Windows desktop overlay")
 class OverlayTests(unittest.TestCase):
+    def test_startup_entry_is_idempotent_and_can_be_removed(self):
+        script = r"""
+            $ErrorActionPreference = 'Stop'
+            Add-Type -Path (Join-Path (Get-Location) 'Startup.cs')
+            $path = 'Software\\AgentsUsageStatusbarTests\\' + [Guid]::NewGuid().ToString('N')
+            $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($path)
+            try {
+                [OverlayStartup]::Enable($key, 'C:\\Program Files\\Codex Usage\\AgentsUsageStatusbar.exe')
+                $first = [OverlayStartup]::RegisteredCommand($key)
+                [OverlayStartup]::Enable($key, 'C:\\Program Files\\Codex Usage\\AgentsUsageStatusbar.exe')
+                $second = [OverlayStartup]::RegisteredCommand($key)
+                [OverlayStartup]::Disable($key)
+                $missing = [OverlayStartup]::RegisteredCommand($key)
+                $first
+                $second
+                if ($null -eq $missing) { 'removed' }
+            }
+            finally {
+                $key.Dispose()
+                [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKeyTree($path, $false)
+            }
+        """
+        output = subprocess.check_output(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+            cwd=SERVER.parent / "overlay", text=True, timeout=20,
+        )
+        command = '"C:\\Program Files\\Codex Usage\\AgentsUsageStatusbar.exe"'
+        self.assertEqual(output.splitlines(), [command, command, "removed"])
+
     def test_strip_fits_below_composer_without_crossing_window_edge(self):
         script = r"""
             $ErrorActionPreference = 'Stop'

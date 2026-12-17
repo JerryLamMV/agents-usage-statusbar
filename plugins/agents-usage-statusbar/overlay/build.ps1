@@ -16,7 +16,7 @@ $exe = Join-Path $output 'AgentsUsageStatusbar.exe'
 & $compiler /nologo /target:winexe /platform:anycpu "/out:$exe" `
     /reference:System.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll `
     "/reference:$windowsBase" "/reference:$automation" "/reference:$automationTypes" `
-    (Join-Path $overlay 'Program.cs') (Join-Path $overlay 'UsageStrip.cs') (Join-Path $overlay 'LiveUsage.cs')
+    (Join-Path $overlay 'Program.cs') (Join-Path $overlay 'Startup.cs') (Join-Path $overlay 'UsageStrip.cs') (Join-Path $overlay 'LiveUsage.cs')
 if ($LASTEXITCODE -ne 0) { throw 'C# compilation failed.' }
 
 Copy-Item (Join-Path $root 'server\live_usage.py') $serverOutput

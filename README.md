@@ -49,7 +49,7 @@ py -B $hook disable $env:CODEX_THREAD_ID  # 关闭
 
 ### 输入框下方靠右的悬浮条（Windows）
 
-在仓库根目录用 PowerShell 启动。悬浮条在后台独立运行，重复启动只保留一个实例。退出 Windows 后需重新启动。
+在仓库根目录用 PowerShell 启动。悬浮条在后台独立运行，重复启动只保留一个实例。
 
 ```powershell
 .\plugins\agents-usage-statusbar\overlay\overlay.ps1
@@ -62,6 +62,14 @@ py -B $hook disable $env:CODEX_THREAD_ID  # 关闭
 ```
 
 需要分发时，在仓库根目录运行 `.\plugins\agents-usage-statusbar\overlay\build.ps1`。生成的 `plugins/agents-usage-statusbar/overlay/dist/` 是分发包：把整个目录压缩给用户，运行 `AgentsUsageStatusbar.exe` 启动，运行 `AgentsUsageStatusbar.exe --stop` 关闭。用量读取需要用户安装 Python 3.11+；没有 Python 时仍可显示聊天标题中的指标后缀。
+
+把当前分发包注册为登录后自动启动，无需管理员权限。
+
+```powershell
+.\plugins\agents-usage-statusbar\overlay\dist\AgentsUsageStatusbar.exe --enable-startup
+```
+
+取消自动启动使用 `AgentsUsageStatusbar.exe --disable-startup`。`--stop` 只关闭当前进程，不取消登录启动。移动分发包后需要在新位置重新执行启用命令。
 
 悬浮条使用 Windows 自带的 Windows PowerShell 5.1、.NET Framework 和 UI Automation。指标紧贴商店版 Codex 输入框下边缘，右侧留出 8px，背景透明、无边框，鼠标可穿透。高度为 16px，字号为 12px，随 Windows 显示缩放调整。
 
