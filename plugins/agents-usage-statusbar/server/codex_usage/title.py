@@ -58,7 +58,7 @@ def update_title(key: str, path: Path, suffix: str, still_current: Callable[[], 
         timer = threading.Timer(6, process.kill)
         timer.start()
         try:
-            _rpc(process, "initialize", {"clientInfo": {"name": "codex-usage-panel", "version": __version__}}, 1)
+            _rpc(process, "initialize", {"clientInfo": {"name": "agents-usage-statusbar", "version": __version__}}, 1)
             _rpc(process, "initialized", {})
             thread = _rpc(process, "thread/read", {"threadId": key, "includeTurns": False}, 2)["thread"]
             if (thread.get("id") != key or thread.get("parentThreadId") or thread.get("ephemeral")

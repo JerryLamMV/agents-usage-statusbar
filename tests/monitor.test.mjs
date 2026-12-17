@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createMonitor, sessionTitle } from "../plugins/codex-usage-panel/ui/src/monitor.js";
+import { createMonitor, sessionTitle } from "../plugins/agents-usage-statusbar/ui/src/monitor.js";
 
 function sample(id, speed = 71.23, source = "turn_official") {
   return { thread_id: id, revision: "rev-" + id, selection: { mode: "host" },

@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- 项目根目录是 `D:\Project\OpenSource\codex-usage-panel`，插件根目录是 `plugins/codex-usage-panel`。
+- 项目根目录是 `D:\Project\OpenSource\codex-usage-panel`，插件根目录是 `plugins/agents-usage-statusbar`。
 - 不修改 `D:\Project\OpenSource\zcode-token-usage-statusbar`，不修改 Codex 安装或配置，不安装插件，不重启宿主。
 - 不提交、不推送、不触发远端 CI。计划中的 Git 操作仅初始化独立仓库。
 - Python 数据层和 MCP 服务只使用标准库。Node.js 只用于构建 UI。
@@ -23,21 +23,21 @@
 ## File Map
 
 - `.agents/plugins/marketplace.json` 本地市场入口。
-- `plugins/codex-usage-panel/plugin.json` 便携插件清单与 OpenAI 展示信息。
-- `plugins/codex-usage-panel/mcp.json` stdio 服务启动配置。
-- `plugins/codex-usage-panel/server/codex_usage/timeutil.py` 时间、时区与本地日期。
-- `plugins/codex-usage-panel/server/codex_usage/usage.py` 用量规范化和聚合。
-- `plugins/codex-usage-panel/server/codex_usage/parser.py` 单文件流式解析与请求计时。
-- `plugins/codex-usage-panel/server/codex_usage/repository.py` 文件发现、线程索引和磁盘缓存。
-- `plugins/codex-usage-panel/server/codex_usage/service.py` 会话与每日查询。
-- `plugins/codex-usage-panel/server/codex_usage/mcp_server.py` MCP JSON-RPC 与资源。
-- `plugins/codex-usage-panel/server/usage_cli.py` CLI 入口。
-- `plugins/codex-usage-panel/server/mcp_entry.py` stdio 入口。
-- `plugins/codex-usage-panel/ui/src/app.js` 原生 JavaScript 面板。
-- `plugins/codex-usage-panel/ui/src/styles.css` 响应式与主题样式。
-- `plugins/codex-usage-panel/ui/scripts/build.mjs` 可重复内联构建。
-- `plugins/codex-usage-panel/ui/dist/app.js`、`styles.css` 随插件分发的构建产物。
-- `plugins/codex-usage-panel/skills/usage/SKILL.md` 模型调用说明。
+- `plugins/agents-usage-statusbar/plugin.json` 便携插件清单与 OpenAI 展示信息。
+- `plugins/agents-usage-statusbar/mcp.json` stdio 服务启动配置。
+- `plugins/agents-usage-statusbar/server/codex_usage/timeutil.py` 时间、时区与本地日期。
+- `plugins/agents-usage-statusbar/server/codex_usage/usage.py` 用量规范化和聚合。
+- `plugins/agents-usage-statusbar/server/codex_usage/parser.py` 单文件流式解析与请求计时。
+- `plugins/agents-usage-statusbar/server/codex_usage/repository.py` 文件发现、线程索引和磁盘缓存。
+- `plugins/agents-usage-statusbar/server/codex_usage/service.py` 会话与每日查询。
+- `plugins/agents-usage-statusbar/server/codex_usage/mcp_server.py` MCP JSON-RPC 与资源。
+- `plugins/agents-usage-statusbar/server/usage_cli.py` CLI 入口。
+- `plugins/agents-usage-statusbar/server/mcp_entry.py` stdio 入口。
+- `plugins/agents-usage-statusbar/ui/src/app.js` 原生 JavaScript 面板。
+- `plugins/agents-usage-statusbar/ui/src/styles.css` 响应式与主题样式。
+- `plugins/agents-usage-statusbar/ui/scripts/build.mjs` 可重复内联构建。
+- `plugins/agents-usage-statusbar/ui/dist/app.js`、`styles.css` 随插件分发的构建产物。
+- `plugins/agents-usage-statusbar/skills/usage/SKILL.md` 模型调用说明。
 - `tests/` 单元与协议测试。
 - `scripts/check.py` 快速验证入口。
 - `README.md` 安装、使用、统计口径、隐私和限制。
@@ -46,7 +46,7 @@
 
 ### Task 1: 建立独立项目与基础数据约束
 
-**Files:** Create `.gitignore`, `.agents/plugins/marketplace.json`, `plugins/codex-usage-panel/plugin.json`, `plugins/codex-usage-panel/mcp.json`, `server/codex_usage/__init__.py`, `timeutil.py`, `usage.py`, `tests/__init__.py`, `tests/test_basics.py`.
+**Files:** Create `.gitignore`, `.agents/plugins/marketplace.json`, `plugins/agents-usage-statusbar/plugin.json`, `plugins/agents-usage-statusbar/mcp.json`, `server/codex_usage/__init__.py`, `timeutil.py`, `usage.py`, `tests/__init__.py`, `tests/test_basics.py`.
 
 **Interfaces:** Produces `normalize_usage(raw)`, `add_usage(target, source)`, `empty_usage()`, `resolve_timezone(name)`, `local_day(timestamp_ms, tz)`, `median(values)`.
 

@@ -3,7 +3,7 @@ import { renderDaily, renderError, renderLoading, renderSession } from "./view.j
 import { createMonitor } from "./monitor.js";
 
 const view = document.documentElement.dataset.view || "session";
-const app = new App({ name: "codex-usage-panel", version: "0.1.6" }, {}, { autoResize: true, strict: true });
+const app = new App({ name: "agents-usage-statusbar", version: "0.1.6" }, {}, { autoResize: true, strict: true });
 let monitor;
 let initialThread = "";
 let dailyDays = 14;

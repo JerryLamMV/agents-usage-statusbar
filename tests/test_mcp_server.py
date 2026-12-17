@@ -10,7 +10,7 @@ from pathlib import Path
 from tests.fixtures import session_event, usage_record, write_rollout
 
 
-ENTRY = Path(__file__).resolve().parents[1] / "plugins" / "codex-usage-panel" / "server" / "mcp_entry.py"
+ENTRY = Path(__file__).resolve().parents[1] / "plugins" / "agents-usage-statusbar" / "server" / "mcp_entry.py"
 
 
 class RpcProcess:

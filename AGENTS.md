@@ -1,6 +1,6 @@
-# Codex Usage Statusbar 开发指南
+# agents-usage-statusbar 开发指南
 
-Codex Usage Statusbar 是独立的 Codex 桌面本地插件，通过 CLI、会话侧栏、全局每日总览和 Windows 悬浮条展示 Token 用量、首 Token 延迟（TTFT）和估算生成速度。
+agents-usage-statusbar 是独立的 Codex 桌面本地插件，通过 CLI、会话侧栏、全局每日总览和 Windows 悬浮条展示 Token 用量、首 Token 延迟（TTFT）和估算生成速度。
 
 ## 操作与隐私边界
 
@@ -12,7 +12,7 @@ Codex Usage Statusbar 是独立的 Codex 桌面本地插件，通过 CLI、会�
 
 ## 按改动定位代码
 
-插件根目录为 `plugins/codex-usage-panel/`。市场清单 `.agents/plugins/marketplace.json`、`README.md`、`scripts/` 和 `tests/` 位于仓库根目录。
+插件根目录为 `plugins/agents-usage-statusbar/`。市场清单 `.agents/plugins/marketplace.json`、`README.md`、`scripts/` 和 `tests/` 位于仓库根目录。
 
 | 改动 | 入口与联动检查 |
 | --- | --- |

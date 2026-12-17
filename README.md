@@ -1,4 +1,4 @@
-# Codex Usage Statusbar
+# agents-usage-statusbar
 
 独立的 Codex 桌面版本地插件，提供官方 MCP 工具、会话侧栏面板和全局每日总览。项目只读解析 Codex 日志，展示会话 Token、每日 Token、TTFT 与估算生成速度，不依赖 Codex++。
 
@@ -24,7 +24,7 @@
 
 ### 聊天主标题（0.1.6，默认开启）
 
-在 Codex 桌面版打开「设置 → Hooks」，找到 `codex-usage-panel@codex-usage-panel-local` 的 **Stop**，检查并信任当前版本。CLI 可以用 `/hooks`。升级后脚本有变化时需要重新审核。未信任或被禁用的钩子不会运行，右侧标签不受影响。
+在 Codex 桌面版打开「设置 → Hooks」，找到 `agents-usage-statusbar@agents-usage-statusbar-local` 的 **Stop**，检查并信任当前版本。CLI 可以用 `/hooks`。升级后脚本有变化时需要重新审核。未信任或被禁用的钩子不会运行，右侧标签不受影响。
 
 正常完成一轮对话后，后台钩子读取这一轮的统计，更新同一聊天保存的名称，例如 `项目排查 · ≈43.97 tok/s · TTFT 1.23s`。无需再发消息或打开面板。使用该名称的侧栏等位置也可能同步。新聊天和已有聊天在各自完成下一轮时生效，不会一次改名所有历史会话。
 
@@ -33,13 +33,13 @@
 - 若要单独停用，可说“关闭这条聊天的标题指标并移除后缀”。也可执行下方命令。`disable` 只停止后续更新，已有后缀可以手动删掉。`status` 只检查该聊天的偏好，钩子的信任状态以 Codex 设置为准。
 
 ```powershell
-$hook = 'D:\Project\OpenSource\codex-usage-panel\plugins\codex-usage-panel\server\title_hook.py'
+$hook = 'D:\Project\OpenSource\codex-usage-panel\plugins\agents-usage-statusbar\server\title_hook.py'
 py -B $hook status $env:CODEX_THREAD_ID
 py -B $hook disable $env:CODEX_THREAD_ID
 py -B $hook enable $env:CODEX_THREAD_ID
 ```
 
-开关使用 `%LOCALAPPDATA%\codex-usage-panel\title\<UUID>.disabled` 标记。旧版未开启和已关闭的聊天均没有标记，升级后统一采用默认开启。可在 Hooks 设置中禁用此插件的 Stop 钩子以全局停用。
+开关使用 `%LOCALAPPDATA%\codex-usage-panel\title\<UUID>.disabled` 标记。旧版未开启和已关闭的聊天均没有标记，升级后统一采用默认开启。插件 ID 更新后，缓存和此偏好仍沿用原来的 `%LOCALAPPDATA%\codex-usage-panel` 目录。可在 Hooks 设置中禁用此插件的 Stop 钩子以全局停用。
 
 钩子通过本机 `codex app-server --stdio` 的 `thread/read` 和 `thread/name/set` 操作标题。需要可用的 Codex CLI，优先使用桌面提供的 `CODEX_APP_RUNTIME_CLI_PATH`，其次使用 PATH。后台最多等待 5 秒让本轮完成记录写入日志。记录缺失、会话 ID 或日志路径不匹配、该轮已过期、名称没变化或本机接口不可用时不改名。钩子不向聊天注入指令。
 
@@ -48,13 +48,13 @@ py -B $hook enable $env:CODEX_THREAD_ID
 在仓库根目录用 PowerShell 启动。悬浮条在后台独立运行，重复启动只保留一个实例。退出 Windows 后需重新启动。
 
 ```powershell
-.\plugins\codex-usage-panel\overlay\overlay.ps1
+.\plugins\agents-usage-statusbar\overlay\overlay.ps1
 ```
 
 关闭悬浮条时运行以下命令。
 
 ```powershell
-.\plugins\codex-usage-panel\overlay\overlay.ps1 -Stop
+.\plugins\agents-usage-statusbar\overlay\overlay.ps1 -Stop
 ```
 
 悬浮条使用 Windows 自带的 Windows PowerShell 5.1、.NET Framework 和 UI Automation。商店版 Codex 输入框上方靠右显示一条无边框、鼠标可穿透的胶囊，随输入框上边缘移动。右侧以文字显示估算速度（t/s）和 TTFT。切到另一块屏幕上的应用时，只要胶囊所在区域仍然可见，悬浮条就会继续显示。最小化 Codex、遮住指标区域、输入框不可见、位置不唯一或上方空间不足时自动隐藏。宿主升级后控件标识可能变化。
@@ -95,9 +95,9 @@ py -B $hook enable $env:CODEX_THREAD_ID
 ## 目录
 
 ```text
-codex-usage-panel/
+agents-usage-statusbar/
 ├── .agents/plugins/marketplace.json
-├── plugins/codex-usage-panel/
+├── plugins/agents-usage-statusbar/
 │   ├── plugin.json
 │   ├── mcp.json
 │   ├── hooks/hooks.json
@@ -131,24 +131,36 @@ codex-usage-panel/
 
 以下命令会修改当前用户的 Codex 插件配置，请仅在你准备实际安装时执行。
 
+插件标识已更新。若之前安装过旧版，只执行与原安装标识对应的卸载命令，再按新标识安装：
+
+```powershell
+# 原标识 codex-usage-panel
+codex plugin remove codex-usage-panel@codex-usage-panel-local
+codex plugin marketplace remove codex-usage-panel-local
+
+# 上一版标识 codex-usage-statusbar
+codex plugin remove codex-usage-statusbar@codex-usage-statusbar-local
+codex plugin marketplace remove codex-usage-statusbar-local
+```
+
 ```powershell
 codex plugin marketplace add 'D:\Project\OpenSource\codex-usage-panel'
-codex plugin add codex-usage-panel@codex-usage-panel-local
+codex plugin add agents-usage-statusbar@agents-usage-statusbar-local
 ```
 
 安装后可从两个入口打开面板。
 
-- 在全局导航中查找“Codex 每日总览”，或尝试[全局入口深链接](codex://plugins/codex-usage-panel@codex-usage-panel-local/app/open_daily_overview)。
+- 在全局导航中查找“Codex 每日总览”，或尝试[全局入口深链接](codex://plugins/agents-usage-statusbar@agents-usage-statusbar-local/app/open_daily_overview)。
 - 在会话右侧添加内容标签页时查找“Codex 会话用量”。
 - 支持 MCP Apps 的对话也可以请求使用插件调用 `open_daily_overview` 或 `open_session_panel`。
 
-如果已有聊天没加载新工具，可先新建一个本地聊天再检查。若仍没有入口，保存工作后完全退出并重新打开 Codex。使用 `codex plugin list -m codex-usage-panel-local --json` 检查版本、安装和启用状态。
+如果已有聊天没加载新工具，可先新建一个本地聊天再检查。若仍没有入口，保存工作后完全退出并重新打开 Codex。使用 `codex plugin list -m agents-usage-statusbar-local --json` 检查版本、安装和启用状态。
 
 ### 卸载
 
 ```powershell
-codex plugin remove codex-usage-panel@codex-usage-panel-local
-codex plugin marketplace remove codex-usage-panel-local
+codex plugin remove agents-usage-statusbar@agents-usage-statusbar-local
+codex plugin marketplace remove agents-usage-statusbar-local
 ```
 
 ## 直接使用 CLI
@@ -156,7 +168,7 @@ codex plugin marketplace remove codex-usage-panel-local
 以下命令只读访问日志。结构化缓存默认写入 `%LOCALAPPDATA%\codex-usage-panel\cache`。
 
 ```powershell
-$cli = 'D:\Project\OpenSource\codex-usage-panel\plugins\codex-usage-panel\server\usage_cli.py'
+$cli = 'D:\Project\OpenSource\codex-usage-panel\plugins\agents-usage-statusbar\server\usage_cli.py'
 
 python -B $cli sessions --limit 10 --timezone Asia/Shanghai --pretty
 python -B $cli session --timezone Asia/Shanghai --pretty
@@ -227,7 +239,7 @@ python -B scripts/check.py --quick
 单独重建 UI。
 
 ```powershell
-Set-Location 'D:\Project\OpenSource\codex-usage-panel\plugins\codex-usage-panel\ui'
+Set-Location 'D:\Project\OpenSource\codex-usage-panel\plugins\agents-usage-statusbar\ui'
 npm ci
 npm run build
 ```
@@ -235,7 +247,7 @@ npm run build
 开发预览使用静态示例数据，可检查浅色、深色和窄屏布局。
 
 ```powershell
-Set-Location 'D:\Project\OpenSource\codex-usage-panel\plugins\codex-usage-panel\ui'
+Set-Location 'D:\Project\OpenSource\codex-usage-panel\plugins\agents-usage-statusbar\ui'
 python -B -m http.server 8765 --bind 127.0.0.1
 ```
 

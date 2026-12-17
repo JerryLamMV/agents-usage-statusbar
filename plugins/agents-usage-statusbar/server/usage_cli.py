@@ -25,7 +25,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--cache-dir")
     parser.add_argument("--timezone", default=os.environ.get("CODEX_USAGE_TIMEZONE"))
     parser.add_argument("--pretty", action="store_true")
-    parser.add_argument("--version", action="version", version=f"codex-usage-panel {__version__}")
+    parser.add_argument("--version", action="version", version=f"agents-usage-statusbar {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
     sessions = commands.add_parser("sessions")
     _add_overrides(sessions)

@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 
-UI = Path(__file__).resolve().parents[1] / "plugins" / "codex-usage-panel" / "ui"
+UI = Path(__file__).resolve().parents[1] / "plugins" / "agents-usage-statusbar" / "ui"
 NPM = shutil.which("npm.cmd") or shutil.which("npm")
 
 
