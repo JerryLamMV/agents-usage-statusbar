@@ -1,4 +1,4 @@
-# Codex Usage Panel
+# Codex Usage Statusbar
 
 独立的 Codex 桌面版本地插件，提供官方 MCP 工具、会话侧栏面板和全局每日总览。项目只读解析 Codex 日志，展示会话 Token、每日 Token、TTFT 与估算生成速度，不依赖 Codex++。
 

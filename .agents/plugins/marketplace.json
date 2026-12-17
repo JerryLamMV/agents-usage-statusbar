@@ -1,7 +1,7 @@
 {
   "name": "codex-usage-panel-local",
   "interface": {
-    "displayName": "Codex Usage Panel Local"
+    "displayName": "Codex Usage Statusbar"
   },
   "plugins": [
     {
