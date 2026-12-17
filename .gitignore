@@ -21,6 +21,7 @@ npm-debug.log*
 /cache/
 codex-usage-panel/cache/
 codex-usage-panel/title/*.disabled
+codex-usage-panel/title/*.enabled
 rollout-*.jsonl
 state_*.sqlite
 state_*.sqlite-*

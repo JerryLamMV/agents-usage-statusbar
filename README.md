@@ -22,24 +22,28 @@
 - 默认使用工具请求的 `_meta.threadId`。从下拉列表选择历史会话可固定查看，选「跟随当前聊天」可恢复自动选择。显式传入的会话 ID 优先。首次缺少宿主 ID 时，面板固定环境指定或最近的会话，并显示来源。手动刷新可重新加载会话列表。
 - 自动检查会比较日志文件元数据。没有变化时沿用上次结果，失败时提示并退避重试。
 
-### 聊天主标题（0.1.6，默认开启）
+### 聊天主标题与左侧会话列表（默认关闭）
 
-在 Codex 桌面版打开「设置 → Hooks」，找到 `agents-usage-statusbar@agents-usage-statusbar-local` 的 **Stop**，检查并信任当前版本。CLI 可以用 `/hooks`。升级后脚本有变化时需要重新审核。未信任或被禁用的钩子不会运行，右侧标签不受影响。
+这两处共用保存的聊天名称。默认不向名称追加 `tok/s` 和 `TTFT`。右侧用量面板和 Windows 悬浮条可独立使用。旧版已写入的后缀会保留，可以手动编辑聊天名称删除，或在对应聊天中说“关闭这条聊天的标题指标并移除后缀”。
 
-正常完成一轮对话后，后台钩子读取这一轮的统计，更新同一聊天保存的名称，例如 `项目排查 · ≈43.97 tok/s · TTFT 1.23s`。无需再发消息或打开面板。使用该名称的侧栏等位置也可能同步。新聊天和已有聊天在各自完成下一轮时生效，不会一次改名所有历史会话。
+如需显示指标，在「设置 → Hooks」中审核并信任 `agents-usage-statusbar@agents-usage-statusbar-local` 的 **Stop** 钩子（CLI 使用 `/hooks`）。升级后脚本有变化时需要重新审核。仅信任钩子不会开启任何聊天的指标。
 
+在目标聊天中说“开启这条聊天的标题指标”，或在仓库根目录运行下方对应的命令。
+
+- 开启后，每轮正常完成时更新该聊天的名称，例如 `项目排查 · ≈43.97 tok/s · TTFT 1.23s`。
 - 速度取本轮有效请求的估算速度中位数，可能与右侧标签的最近有效请求不同。TTFT 优先使用本轮官方值，估算带 `≈`，缺值显示 `--`。
 - 仅更新标题末尾的指标，保留手动命名。每轮结束刷新一次，生成过程中不逐字刷新。中断的轮次、子线程和没有已保存名称的聊天会跳过。
-- 若要单独停用，可说“关闭这条聊天的标题指标并移除后缀”。也可执行下方命令。`disable` 只停止后续更新，已有后缀可以手动删掉。`status` 只检查该聊天的偏好，钩子的信任状态以 Codex 设置为准。
+- `status` 只检查当前聊天的偏好，钩子的信任状态以 Codex 设置为准。`disable` 只停止后续更新。
 
 ```powershell
-$hook = 'D:\Project\OpenSource\codex-usage-panel\plugins\agents-usage-statusbar\server\title_hook.py'
-py -B $hook status $env:CODEX_THREAD_ID
-py -B $hook disable $env:CODEX_THREAD_ID
-py -B $hook enable $env:CODEX_THREAD_ID
+$hook = '.\plugins\agents-usage-statusbar\server\title_hook.py'
+# 按需选择一条命令
+py -B $hook status $env:CODEX_THREAD_ID   # 查询
+py -B $hook enable $env:CODEX_THREAD_ID   # 开启
+py -B $hook disable $env:CODEX_THREAD_ID  # 关闭
 ```
 
-开关使用 `%LOCALAPPDATA%\codex-usage-panel\title\<UUID>.disabled` 标记。旧版未开启和已关闭的聊天均没有标记，升级后统一采用默认开启。插件 ID 更新后，缓存和此偏好仍沿用原来的 `%LOCALAPPDATA%\codex-usage-panel` 目录。可在 Hooks 设置中禁用此插件的 Stop 钩子以全局停用。
+开启时会创建 `%LOCALAPPDATA%\codex-usage-panel\title\<UUID>.enabled`，关闭时删除。没有启用标记的聊天保持关闭。旧版 `.disabled` 标记优先，显式开启时会清除它。可在 Hooks 设置中禁用此插件的 Stop 钩子以全局停用。
 
 钩子通过本机 `codex app-server --stdio` 的 `thread/read` 和 `thread/name/set` 操作标题。需要可用的 Codex CLI，优先使用桌面提供的 `CODEX_APP_RUNTIME_CLI_PATH`，其次使用 PATH。后台最多等待 5 秒让本轮完成记录写入日志。记录缺失、会话 ID 或日志路径不匹配、该轮已过期、名称没变化或本机接口不可用时不改名。钩子不向聊天注入指令。
 

@@ -1,4 +1,4 @@
-"""Refresh a chat's saved title after its turn completes, unless opted out."""
+"""Refresh a chat's saved title after a turn only when explicitly enabled."""
 from __future__ import annotations
 
 import argparse
@@ -19,9 +19,14 @@ def session_key(value: str) -> str:
     return key
 
 
-def disabled_path(key: str) -> Path:
+def enabled_path(key: str) -> Path:
     root = Path(os.environ.get("LOCALAPPDATA", Path.home() / ".local" / "share"))
-    return root / "codex-usage-panel" / "title" / (session_key(key) + ".disabled")
+    return root / "codex-usage-panel" / "title" / (session_key(key) + ".enabled")
+
+
+def is_enabled(marker: Path) -> bool:
+    # An older opt-out must win if both markers exist.
+    return marker.is_file() and not marker.with_suffix(".disabled").is_file()
 
 
 def completed_suffix(info: dict, key: str, turn_id: str) -> str | None:
@@ -77,8 +82,8 @@ def refresh(event: dict) -> bool:
         return False
     key = session_key(event["session_id"])
     turn_id = event.get("turn_id")
-    disabled = disabled_path(key)
-    if not isinstance(turn_id, str) or not turn_id or disabled.is_file():
+    marker = enabled_path(key)
+    if not isinstance(turn_id, str) or not turn_id or not is_enabled(marker):
         return False
     path = transcript(key, event.get("transcript_path"))
     if path is None:
@@ -91,7 +96,7 @@ def refresh(event: dict) -> bool:
     # preceding turn's samples or overwrite a later turn with a delayed hook.
     deadline = time.monotonic() + 5
     last = None
-    while time.monotonic() < deadline and not disabled.is_file():
+    while time.monotonic() < deadline and is_enabled(marker):
         stat = path.stat()
         stamp = (stat.st_size, stat.st_mtime_ns)
         if stamp != last:
@@ -106,9 +111,9 @@ def refresh(event: dict) -> bool:
                     return False
 
                 def still_current() -> bool:
-                    current = path.stat()
-                    if disabled.is_file():
+                    if not is_enabled(marker):
                         return False
+                    current = path.stat()
                     return (current.st_size, current.st_mtime_ns) == stamp or (
                         completed_suffix(analyze_file(path), key, turn_id) == suffix)
 
@@ -123,14 +128,14 @@ def main() -> None:
         parser.add_argument("action", choices=["enable", "disable", "status"])
         parser.add_argument("thread_id", type=session_key)
         args = parser.parse_args()
-        path = disabled_path(args.thread_id)
-        if args.action == "disable":
+        path = enabled_path(args.thread_id)
+        if args.action == "enable":
             path.parent.mkdir(parents=True, exist_ok=True)
             path.touch()
-            path.with_suffix(".enabled").unlink(missing_ok=True)
-        elif args.action == "enable":
+            path.with_suffix(".disabled").unlink(missing_ok=True)
+        elif args.action == "disable":
             path.unlink(missing_ok=True)
-        print("disabled" if path.is_file() else "enabled")
+        print("enabled" if is_enabled(path) else "disabled")
         return
     try:
         refresh(json.loads(sys.stdin.buffer.read()))
