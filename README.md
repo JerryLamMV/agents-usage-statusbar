@@ -61,6 +61,8 @@ py -B $hook disable $env:CODEX_THREAD_ID  # 关闭
 .\plugins\agents-usage-statusbar\overlay\overlay.ps1 -Stop
 ```
 
+需要分发时，在仓库根目录运行 `.\plugins\agents-usage-statusbar\overlay\build.ps1`。生成的 `plugins/agents-usage-statusbar/overlay/dist/` 是分发包：把整个目录压缩给用户，运行 `AgentsUsageStatusbar.exe` 启动，运行 `AgentsUsageStatusbar.exe --stop` 关闭。用量读取需要用户安装 Python 3.11+；没有 Python 时仍可显示聊天标题中的指标后缀。
+
 悬浮条使用 Windows 自带的 Windows PowerShell 5.1、.NET Framework 和 UI Automation。指标紧贴商店版 Codex 输入框下边缘，右侧留出 8px，背景透明、无边框，鼠标可穿透。高度为 16px，字号为 12px，随 Windows 显示缩放调整。
 
 悬浮条只在输入框下方显示。下方空间不足、输入框不可见或位置不唯一、Codex 最小化时自动隐藏，空间恢复后自动显示。切到另一块屏幕上的应用时，只要指标区域仍然可见，悬浮条就会继续显示。宿主升级后控件标识可能变化。
