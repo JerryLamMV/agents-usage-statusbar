@@ -1,5 +1,31 @@
+# Python 与测试
+.venv/
 __pycache__/
 *.py[cod]
-node_modules/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
 .test-output/
+
+# UI 构建依赖与日志，ui/dist 随插件发布
+node_modules/
+npm-debug.log*
+
+# 本地环境与 Codex 数据
+.env
+.env.*
+!.env.example
+/.codex/
+/.cache/
+/cache/
+codex-usage-panel/cache/
+codex-usage-panel/title/*.disabled
+rollout-*.jsonl
+state_*.sqlite
+state_*.sqlite-*
+
+# 系统文件
+Thumbs.db
+Desktop.ini
 .DS_Store
